@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Учёт лошадей на ипподроме</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1 class="logo">HORSE TRACKER</h1>
+            <p class="subtitle">Система учёта лошадей на ипподроме</p>
+            <div class="model-badge">
+                YOLOv8 Neural Network Active
+            </div>
+        </header>
+
+        <div class="tabs">
+            <button class="tab-btn active" data-tab="image">Изображение</button>
+            <button class="tab-btn" data-tab="video">Видео</button>
+            <button class="tab-btn" data-tab="camera">Камера</button>
+            <button class="tab-btn" data-tab="history">История</button>
+            <button class="tab-btn" data-tab="about">О системе</button>
+        </div>
+
+        <!-- Вкладка: Изображение -->
+        <div class="tab-content active" id="tab-image">
+            <div class="card">
+                <h2 class="card-title">Загрузка изображения</h2>
+                <div class="upload-area" id="image-upload-area">
+                    <div class="upload-icon">📷</div>
+                    <p class="upload-text">Перетащите изображение сюда или нажмите для выбора</p>
+                    <p class="upload-hint">Поддерживаются форматы: JPG, PNG, WEBP</p>
+                    <input type="file" id="image-input" accept="image/*">
+                </div>
+                
+                <div class="spinner" id="image-spinner"></div>
+                
+                <div class="preview-container" id="image-preview-container" style="display: none;">
+                    <div class="preview-box">
+                        <div class="preview-header">Исходное изображение</div>
+                        <img id="original-image" class="preview-image" alt="Исходное изображение">
+                    </div>
+                    <div class="preview-box">
+                        <div class="preview-header">Результат детектирования</div>
+                        <img id="result-image" class="preview-image" alt="Результат">
+                    </div>
+                </div>
+                
+                <div class="result-stats" id="image-stats" style="display: none;">
+                    <div class="stat-card">
+                        <div class="stat-value" id="horses-count">0</div>
+                        <div class="stat-label">Обнаружено лошадей</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-value" id="processing-time">0</div>
+                        <div class="stat-label">Время обработки (сек)</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-value" id="confidence-avg">0%</div>
+                        <div class="stat-label">Средняя уверенность</div>
+                    </div>
+                </div>
+                
+                <div class="detections-list" id="detections-list" style="display: none;"></div>
+            </div>
+        </div>
+
+        <!-- Вкладка: Видео -->
+        <div class="tab-content" id="tab-video">
+            <div class="card">
+                <h2 class="card-title">Загрузка видео</h2>
+                <div class="upload-area" id="video-upload-area">
+                    <div class="upload-icon">🎬</div>
+                    <p class="upload-text">Перетащите видео сюда или нажмите для выбора</p>
+                    <p class="upload-hint">Поддерживаются форматы: MP4, AVI, MOV</p>
+                    <input type="file" id="video-input" accept="video/*">
+                </div>
+                
+                <div class="spinner" id="video-spinner"></div>
+                
+                <div id="video-results" style="display: none;">
+                    <div class="preview-box" style="margin-top: 25px;">
+                        <div class="preview-header">Последний обработанный кадр</div>
+                        <img id="video-result-image" class="preview-image" alt="Результат видео">
+                    </div>
+                    
+                    <div class="result-stats" style="margin-top: 25px;">
+                        <div class="stat-card">
+                            <div class="stat-value" id="video-max-horses">0</div>
+                            <div class="stat-label">Максимум лошадей</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-value" id="video-avg-horses">0</div>
+                            <div class="stat-label">В среднем на кадр</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-value" id="video-total-time">0</div>
+                            <div class="stat-label">Время обработки (сек)</div>
+                        </div>
+                    </div>
+                    
+                    <div style="margin-top: 20px; color: #666;">
+                        <p id="video-info"></p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Вкладка: Камера -->
+        <div class="tab-content" id="tab-camera">
+            <div class="card">
+                <h2 class="card-title">Стрим с камеры</h2>
+                
+                <div class="camera-container">
+                    <video id="camera-video" autoplay playsinline></video>
+                    <canvas id="camera-canvas" style="display: none;"></canvas>
+                </div>
+                
+                <div class="camera-controls">
+                    <button class="btn btn-primary" id="start-camera">Включить камеру</button>
+                    <button class="btn btn-secondary" id="capture-frame" disabled>Захватить кадр</button>
+                    <button class="btn btn-secondary" id="toggle-detection" disabled>Авто-детектирование</button>
+                    <button class="btn btn-danger" id="stop-camera" disabled>Остановить</button>
+                </div>
+                
+                <div class="result-stats" id="camera-stats" style="margin-top: 25px;">
+                    <div class="stat-card">
+                        <div class="stat-value" id="camera-horses">0</div>
+                        <div class="stat-label">Лошадей на кадре</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-value" id="camera-fps">0</div>
+                        <div class="stat-label">FPS обработки</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-value" id="camera-total">0</div>
+                        <div class="stat-label">Всего захвачено</div>
+                    </div>
+                </div>
+                
+                <div class="preview-box" id="camera-result-box" style="display: none; margin-top: 25px;">
+                    <div class="preview-header">Последний захваченный кадр</div>
+                    <img id="camera-result-image" class="preview-image" alt="Захваченный кадр">
+                </div>
+            </div>
+        </div>
+
+        <!-- Вкладка: История -->
+        <div class="tab-content" id="tab-history">
+            <div class="stats-grid" id="total-stats">
+                <div class="stats-card">
+                    <div class="stats-card-icon">📊</div>
+                    <div class="stats-card-value" id="total-requests">0</div>
+                    <div class="stats-card-label">Всего запросов</div>
+                </div>
+                <div class="stats-card">
+                    <div class="stats-card-icon">🐴</div>
+                    <div class="stats-card-value" id="total-horses">0</div>
+                    <div class="stats-card-label">Обнаружено лошадей</div>
+                </div>
+                <div class="stats-card">
+                    <div class="stats-card-icon">📈</div>
+                    <div class="stats-card-value" id="avg-horses">0</div>
+                    <div class="stats-card-label">В среднем на запрос</div>
+                </div>
+                <div class="stats-card">
+                    <div class="stats-card-icon">⚡</div>
+                    <div class="stats-card-value" id="avg-time">0s</div>
+                    <div class="stats-card-label">Среднее время</div>
+                </div>
+            </div>
+            
+            <div class="card">
+                <h2 class="card-title">История запросов</h2>
+                
+                <div class="report-buttons">
+                    <button class="btn btn-primary" onclick="downloadReport('pdf')">Скачать PDF</button>
+                    <button class="btn btn-primary" onclick="downloadReport('excel')">Скачать Excel</button>
+                    <button class="btn btn-secondary" onclick="downloadReport('json')">Экспорт JSON</button>
+                    <button class="btn btn-danger" onclick="clearHistory()">Очистить историю</button>
+                </div>
+                
+                <div style="overflow-x: auto; margin-top: 25px;">
+                    <table class="history-table">
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Дата/Время</th>
+                                <th>Источник</th>
+                                <th>Файл</th>
+                                <th>Лошадей</th>
+                                <th>Время (сек)</th>
+                            </tr>
+                        </thead>
+                        <tbody id="history-table-body">
+                            <tr><td colspan="6" style="text-align: center; color: #999;">Загрузка...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Вкладка: О системе -->
+        <div class="tab-content" id="tab-about">
+            <div class="card">
+                <h2 class="card-title">Информация о системе</h2>
+                
+                <div class="model-info" id="model-info">
+                    <div class="model-info-item">
+                        <div class="model-info-label">Нейронная сеть</div>
+                        <div class="model-info-value">YOLOv8 (You Only Look Once v8)</div>
+                    </div>
+                    <div class="model-info-item">
+                        <div class="model-info-label">Архитектура</div>
+                        <div class="model-info-value">CSPDarknet + PANet + Decoupled Head</div>
+                    </div>
+                    <div class="model-info-item">
+                        <div class="model-info-label">Обучающий набор</div>
+                        <div class="model-info-value">COCO Dataset (330K изображений)</div>
+                    </div>
+                    <div class="model-info-item">
+                        <div class="model-info-label">Целевой класс</div>
+                        <div class="model-info-value">horse (id=17)</div>
+                    </div>
+                    <div class="model-info-item">
+                        <div class="model-info-label">Фреймворк</div>
+                        <div class="model-info-value">Ultralytics / PyTorch</div>
+                    </div>
+                    <div class="model-info-item">
+                        <div class="model-info-label">Порог уверенности</div>
+                        <div class="model-info-value">40%</div>
+                    </div>
+                </div>
+                
+                <div style="margin-top: 30px; padding: 20px; background: #fafafa; border: 1px solid #ddd;">
+                    <h3 style="margin-bottom: 15px;">О проекте</h3>
+                    <p style="color: #666; line-height: 1.6;">
+                        Данная система разработана в рамках практической работы по применению искусственных нейронных сетей 
+                        для решения задач компьютерного зрения. Система использует предобученную модель YOLOv8 для 
+                        детектирования лошадей на изображениях, видео и в режиме реального времени с камеры.
+                    </p>
+                    <p style="color: #666; line-height: 1.6; margin-top: 15px;">
+                        <strong>Вариант задания:</strong> №10 — Учёт лошадей на ипподроме
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <script src="{{ url_for('static', filename='js/script.js') }}"></script>
+</body>
+</html>
